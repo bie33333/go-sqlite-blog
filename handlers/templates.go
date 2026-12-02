@@ -32,6 +32,9 @@ type ViewData struct {
 	Article        models.Article
 	NavTags        []models.Tag
 	NavPages       []models.Page
+	TagGroups      []models.Tag
+	IsIndexPage    bool
+	IsArticlePage  bool
 	Breadcrumbs    []models.Breadcrumb
 	SelectedTag    models.Tag
 	ArticleHTML    template.HTML

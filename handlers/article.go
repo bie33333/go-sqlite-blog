@@ -140,9 +140,16 @@ func ListArticles(a *middleware.Adapter) error {
 		return fmt.Errorf("ListArticles: %w", err)
 	}
 
+	tagGroups, err := loadTagGroups(env)
+	if err != nil {
+		return fmt.Errorf("ListArticles: load tag groups: %w", err)
+	}
+
 	return renderPage(a, "index.html", ViewData{
 		Title:       "首页",
 		Articles:    articles,
+		TagGroups:   tagGroups,
+		IsIndexPage: true,
 		SelectedTag: tag,
 		Breadcrumbs: articleListBreadcrumbs(tag),
 	})
@@ -270,6 +277,7 @@ func renderPostPage(a *middleware.Adapter, article models.Article, comments []mo
 		Article:        article,
 		ArticleHTML:    bodyHTML,
 		ArticleID:      article.ID,
+		IsArticlePage:  true,
 		Breadcrumbs:    []models.Breadcrumb{{Title: "首页", URL: "/"}, {Title: article.Title}},
 		Comments:       comments,
 		Message:        notice,

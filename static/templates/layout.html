@@ -181,9 +181,87 @@
         .container {
             flex: 1;
             width: 100%;
-            max-width: 860px;
+            max-width: 1180px;
             margin: 0 auto;
             padding: 2rem 1.25rem 3rem;
+        }
+        .page-layout {
+            display: grid;
+            grid-template-columns: 220px minmax(0, 860px);
+            gap: 1.25rem;
+            align-items: start;
+        }
+        .page-layout.without-sidebar {
+            display: block;
+            max-width: 860px;
+            margin: 0 auto;
+        }
+        .left-sidebar {
+            position: sticky;
+            top: 76px;
+            max-height: calc(100vh - 96px);
+            overflow-y: auto;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--surface);
+            padding: 0.75rem;
+        }
+        .left-sidebar h2 {
+            font-size: 0.78rem;
+            color: var(--muted);
+            margin: 0 0 0.55rem;
+            text-transform: uppercase;
+        }
+        .tag-group { border-top: 1px solid var(--border); }
+        .tag-group:first-of-type { border-top: 0; }
+        .tag-group summary {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            cursor: pointer;
+            padding: 0.55rem 0.35rem;
+            font-weight: 600;
+            list-style: none;
+        }
+        .tag-group summary::-webkit-details-marker { display: none; }
+        .tag-group summary::after { content: "+"; color: var(--muted); }
+        .tag-group[open] summary::after { content: "−"; }
+        .tag-group-count { color: var(--muted); font-size: 0.75rem; font-weight: 500; }
+        .tag-group-links { padding: 0 0.35rem 0.45rem 0.75rem; }
+        .tag-group-links a {
+            display: block;
+            color: var(--text);
+            font-size: 0.85rem;
+            line-height: 1.35;
+            padding: 0.25rem 0;
+            overflow-wrap: anywhere;
+        }
+        .tag-group-links a:hover { color: var(--accent); }
+        .toc-list { margin: 0; padding: 0; list-style: none; }
+        .toc-list li { margin: 0.15rem 0; }
+        .toc-list a {
+            display: block;
+            color: var(--muted);
+            font-size: 0.84rem;
+            line-height: 1.35;
+            padding: 0.22rem 0.25rem;
+            border-radius: 4px;
+            overflow-wrap: anywhere;
+        }
+        .toc-list a:hover,
+        .toc-list a.active { color: var(--accent); background: var(--bg); }
+        .toc-level-3 { padding-left: 0.75rem !important; }
+        .toc-level-4 { padding-left: 1.5rem !important; }
+        .page-content { min-width: 0; }
+        @media (max-width: 980px) {
+            .container { max-width: 860px; }
+            .page-layout { display: block; }
+            .left-sidebar {
+                position: static;
+                max-height: none;
+                margin-bottom: 1rem;
+            }
         }
         .breadcrumb {
             display: flex;
@@ -426,19 +504,125 @@
         </div>
     </header>
     <main class="container">
-        {{if .Breadcrumbs}}
-        <nav class="breadcrumb" aria-label="面包屑">
-            {{range $index, $crumb := .Breadcrumbs}}
-                {{if $index}}<span class="separator" aria-hidden="true">/</span>{{end}}
-                {{if $crumb.URL}}<a href="{{$crumb.URL}}">{{$crumb.Title}}</a>{{else}}<span aria-current="page">{{$crumb.Title}}</span>{{end}}
-            {{end}}
-        </nav>
+        {{if or .IsIndexPage .IsArticlePage}}
+        <div class="page-layout">
+            <aside class="left-sidebar" aria-label="左侧目录">
+                {{if .IsIndexPage}}
+                <h2>文章分类</h2>
+                {{if .TagGroups}}
+                    {{range .TagGroups}}
+                    <details class="tag-group">
+                        <summary>
+                            <span>{{.Name}}</span>
+                            <span class="tag-group-count">{{.ArticleCount}}</span>
+                        </summary>
+                        <div class="tag-group-links">
+                            {{range .Articles}}<a href="/post/{{.ID}}">{{.Title}}</a>{{end}}
+                            <a href="/?tag={{.ID}}">查看全部</a>
+                        </div>
+                    </details>
+                    {{end}}
+                {{else}}
+                    <p class="hint">暂无标签分类</p>
+                {{end}}
+                {{else}}
+                <h2>文章目录</h2>
+                <nav id="article-toc" aria-label="文章目录">
+                    <p class="hint" id="toc-empty">正在生成目录…</p>
+                </nav>
+                {{end}}
+            </aside>
+        {{else}}
+        <div class="page-layout without-sidebar">
         {{end}}
-        {{template "content" .}}
+            <div class="page-content">
+                {{if .Breadcrumbs}}
+                <nav class="breadcrumb" aria-label="面包屑">
+                    {{range $index, $crumb := .Breadcrumbs}}
+                        {{if $index}}<span class="separator" aria-hidden="true">/</span>{{end}}
+                        {{if $crumb.URL}}<a href="{{$crumb.URL}}">{{$crumb.Title}}</a>{{else}}<span aria-current="page">{{$crumb.Title}}</span>{{end}}
+                    {{end}}
+                </nav>
+                {{end}}
+                {{template "content" .}}
+            </div>
+        </div>
     </main>
     <footer class="site-footer">
         <p>Powered by Go · net/http · SQLite</p>
     </footer>
+    <script>
+        (function () {
+            var toc = document.getElementById('article-toc');
+            if (toc) {
+                var markdown = document.querySelector('.markdown');
+                var headings = markdown ? markdown.querySelectorAll('h1, h2, h3, h4') : [];
+                if (!headings.length) {
+                    toc.innerHTML = '<p class="hint">本文暂无目录</p>';
+                } else {
+                    var list = document.createElement('ul');
+                    list.className = 'toc-list';
+                    var usedIds = {};
+
+                    for (var i = 0; i < headings.length; i++) {
+                        var heading = headings[i];
+                        var text = heading.textContent.trim();
+                        if (!text) continue;
+
+                        var baseId = heading.id;
+                        if (!baseId) {
+                            baseId = text.toLowerCase()
+                                .normalize('NFKD')
+                                .replace(/[^a-z0-9一-鿿]+/g, '-')
+                                .replace(/^-+|-+$/g, '') || 'section-' + (i + 1);
+                        }
+                        var id = baseId;
+                        var suffix = 2;
+                        while (usedIds[id] || document.getElementById(id)) {
+                            id = baseId + '-' + suffix++;
+                        }
+                        usedIds[id] = true;
+                        heading.id = id;
+
+                        var item = document.createElement('li');
+                        var link = document.createElement('a');
+                        link.href = '#' + encodeURIComponent(id);
+                        link.textContent = text;
+                        link.dataset.target = id;
+                        var level = Number(heading.tagName.charAt(1));
+                        if (level >= 3) link.className = 'toc-level-' + level;
+                        item.appendChild(link);
+                        list.appendChild(item);
+                    }
+                    toc.replaceChildren(list);
+
+                    var links = list.querySelectorAll('a');
+                    function setActive() {
+                        var activeId = '';
+                        var top = 100;
+                        for (var j = 0; j < headings.length; j++) {
+                            var rect = headings[j].getBoundingClientRect();
+                            if (rect.top <= top) activeId = headings[j].id;
+                        }
+                        for (var k = 0; k < links.length; k++) {
+                            links[k].classList.toggle('active', links[k].dataset.target === activeId);
+                        }
+                    }
+                    window.addEventListener('scroll', setActive, { passive: true });
+                    setActive();
+
+                    list.addEventListener('click', function (event) {
+                        var link = event.target.closest('a');
+                        if (!link) return;
+                        event.preventDefault();
+                        var target = document.getElementById(link.dataset.target);
+                        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        history.replaceState(null, '', '#' + link.dataset.target);
+                    });
+                }
+            }
+        })();
+    </script>
     <script>
         (function () {
             var button = document.getElementById('theme-toggle');
