@@ -21,6 +21,7 @@ WORKDIR /app
 COPY --from=build --chown=blog:blog /out/go-sqlite-blog ./go-sqlite-blog
 COPY --from=build --chown=blog:blog /src/tables.sql ./tables.sql
 COPY --from=build --chown=blog:blog /src/static/templates ./static/templates
+COPY --from=build --chown=blog:blog /src/static/vendor ./static/vendor
 
 ENV PORT=8080 \
     DATABASE_SOURCE=/data/blog.db \
