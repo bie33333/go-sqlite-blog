@@ -104,6 +104,9 @@ func main() {
 func setupRouter(adapter *middleware.Adapter) *http.ServeMux {
 	mux := http.NewServeMux()
 
+	// 本地静态 vendor 资源（Highlight.js 等）不暴露整个 static/templates 目录
+	mux.Handle("GET /static/vendor/", middleware.StaticFiles("/static/vendor/", "static/vendor"))
+
 	// 上传的图片：/uploads/<name> 映射到 static/uploads/<name>，不列目录
 	if err := os.MkdirAll(handlers.UploadsDir, 0o755); err != nil {
 		slog.Error("main: Error creating uploads directory", "dir", handlers.UploadsDir, "error", err)

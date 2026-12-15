@@ -122,12 +122,12 @@
         }, 'Mermaid 渲染库');
     }
 
-    var codeBlocks = markdown.querySelectorAll('pre > code[class*="language-"]:not(.language-mermaid)');
+    var codeBlocks = markdown.querySelectorAll('pre > code:not(.language-mermaid)');
     if (codeBlocks.length) {
         var highlightTheme = document.createElement('link');
         highlightTheme.rel = 'stylesheet';
         function updateHighlightTheme() {
-            highlightTheme.href = 'https://cdn.jsdelivr.net/npm/highlight.js@11.11.1/styles/github' +
+            highlightTheme.href = '/static/vendor/highlightjs/github' +
                 (document.documentElement.dataset.theme === 'dark' ? '-dark' : '') + '.min.css';
         }
         updateHighlightTheme();
@@ -138,9 +138,84 @@
             });
         }
         document.head.appendChild(highlightTheme);
-        loadScript('https://cdn.jsdelivr.net/npm/highlight.js@11.11.1/lib/common.min.js', function () {
+
+        var languageNames = {
+            bash: 'Bash', sh: 'Shell', shell: 'Shell', console: 'Console',
+            c: 'C', cpp: 'C++', cs: 'C#', go: 'Go', rust: 'Rust',
+            js: 'JavaScript', javascript: 'JavaScript', ts: 'TypeScript', typescript: 'TypeScript',
+            json: 'JSON', yaml: 'YAML', yml: 'YAML', xml: 'XML', html: 'HTML', css: 'CSS',
+            python: 'Python', py: 'Python', ruby: 'Ruby', java: 'Java', kotlin: 'Kotlin',
+            sql: 'SQL', solidity: 'Solidity', toml: 'TOML', md: 'Markdown', markdown: 'Markdown'
+        };
+
+        function setupCodeBlock(code) {
+            var pre = code.parentNode;
+            if (!pre || pre.parentNode.classList.contains('code-block-shell')) return;
+
+            var shell = document.createElement('div');
+            shell.className = 'code-block-shell';
+            var header = document.createElement('div');
+            header.className = 'code-block-header';
+
+            var language = 'text';
+            var match = code.className.match(/(?:^|\s)language-([^\s]+)/);
+            if (match) language = match[1].toLowerCase();
+
+            var label = document.createElement('span');
+            label.className = 'code-language';
+            label.textContent = languageNames[language] || (language === 'text' ? 'Plain text' : language);
+
+            var copyButton = document.createElement('button');
+            copyButton.type = 'button';
+            copyButton.className = 'code-copy-button';
+            copyButton.textContent = '复制';
+            copyButton.setAttribute('aria-label', '复制代码');
+            copyButton.addEventListener('click', function () {
+                var text = code.textContent;
+                var done = function () {
+                    copyButton.textContent = '已复制';
+                    copyButton.classList.add('copied');
+                    window.setTimeout(function () {
+                        copyButton.textContent = '复制';
+                        copyButton.classList.remove('copied');
+                    }, 1600);
+                };
+                if (navigator.clipboard && window.isSecureContext) {
+                    navigator.clipboard.writeText(text).then(done).catch(function () { fallbackCopy(text, done); });
+                } else {
+                    fallbackCopy(text, done);
+                }
+            });
+
+            function fallbackCopy(text, done) {
+                var textarea = document.createElement('textarea');
+                textarea.value = text;
+                textarea.style.position = 'fixed';
+                textarea.style.opacity = '0';
+                document.body.appendChild(textarea);
+                textarea.select();
+                try { document.execCommand('copy'); } finally { document.body.removeChild(textarea); }
+                done();
+            }
+
+            header.appendChild(label);
+            header.appendChild(copyButton);
+            pre.parentNode.insertBefore(shell, pre);
+            shell.appendChild(header);
+            shell.appendChild(pre);
+        }
+
+        loadScript('/static/vendor/highlightjs/highlight.min.js?v=20251216', function () {
             for (var i = 0; i < codeBlocks.length; i++) {
-                window.hljs.highlightElement(codeBlocks[i]);
+                var code = codeBlocks[i];
+                if (/language-([^\s]+)/.test(code.className)) {
+                    window.hljs.highlightElement(code);
+                } else {
+                    var result = window.hljs.highlightAuto(code.textContent);
+                    code.innerHTML = result.value;
+                    code.classList.add('hljs');
+                }
+                setupCodeBlock(code);
             }
         }, '代码高亮库');
     }
